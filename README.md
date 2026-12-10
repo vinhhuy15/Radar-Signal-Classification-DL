@@ -1,130 +1,61 @@
-# RF Signal Spectrum Classification using Lightweight CNN
+# RF Signal Classification with a Lightweight CNN
 
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![PyTorch 2.1+](https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Accuracy](https://img.shields.io/badge/Accuracy-91.83%25-brightgreen.svg)](#performance-results)
 
-A high-performance deep learning system for automatic identification of **Radio Frequency (RF)** signals from spectrograms. This project achieves state-of-the-art accuracy within a strict hardware budget of **fewer than 100,000 parameters**, optimized for **Edge AI** and **TinyML** applications.
+Final project for my deep learning course at HCMUTE. The task: classify spectrogram images of radio signals into 12 classes, with the model capped at 100k parameters. My model has 89,196 parameters and reaches 91.83% validation accuracy.
 
----
+## Data
 
-## Key Highlights
+76,800 spectrograms (resized to 224x224), 12 classes:
 
-- **Optimized Architecture:** Custom **BasicCNN** (RF-SpectroNet) using **Mobile Inverted Bottleneck (MBConv)** blocks with integrated **Coordinate Attention (CoordAtt)** for spatial-temporal feature capture.
-- **High Efficiency:** Achieved **91.83% validation accuracy** with only **89,196 parameters**.
-- **Robust Training:** MixUp augmentation, Label Smoothing, Exponential Moving Average (EMA), and Cosine Annealing schedule.
-- **Deployment Ready:** Models exported via **TorchScript** for seamless integration into C++ or embedded real-time monitoring systems.
+- Communication: 16-QAM, B-FM, BPSK, CPFSK, DSB-AM, GFSK, PAM4, QPSK
+- Radar: Barker, LFM, Rect, Step-FM
 
----
+The dataset was provided on Kaggle for the course and is not included here. The script expects the usual `ImageFolder` layout (one folder per class).
 
-## Dataset & Classification
+## Model
 
-The model classifies **76,800 spectrogram images** (resized to 224x224) into 12 specialized classes:
+A small MobileNet-style network: a conv stem, then five MBConv blocks with Coordinate Attention (16 → 128 channels), then global average and max pooling concatenated before the classifier.
 
-| Category | Signal Classes |
-|:---|:---|
-| **Telecommunications** | 16-QAM, B-FM, BPSK, CPFSK, DSB-AM, GFSK, PAM4, QPSK |
-| **Radar** | Barker, LFM, Rect, Step-FM |
+Training setup: AdamW (lr 2e-3, weight decay 1e-2), cosine annealing over 80 epochs, MixUp (α = 0.2), label smoothing 0.1, dropout 0.3, and an EMA copy of the weights (decay 0.999) for evaluation.
 
----
+## Results
 
-## Project Structure
+| Model | Params | Val accuracy | F1 |
+|---|---|---|---|
+| Baseline | 88,524 | 88.30% | 89.48% |
+| This model | 89,196 | 91.83% | 90.35% |
 
-```
-project_cuoiki/
-├── src/
-│   └── Main.py            # Training & evaluation script
-├── model/
-│   └── TrainedModel.pt     # TorchScript exported model
-├── docs/
-│   └── Report.pdf          # Full technical report
-├── requirements.txt        # Python dependencies
-├── LICENSE                 # MIT License
-└── README.md
-```
+The full report is in [`docs/Report.pdf`](docs/Report.pdf).
 
----
-
-## Installation
-
-### Prerequisites
-
-- Python 3.12+
-- CUDA-capable GPU (recommended)
-
-### Setup
+## Running
 
 ```bash
-# Clone the repository
-git clone https://github.com/vinhhuy15/Radar-Signal-Classification-DL.git
-cd Radar-Signal-Classification-DL
-
-# Install dependencies
 pip install -r requirements.txt
+python src/Main.py /path/to/dataset
 ```
 
----
+You can also set `RADAR_DATA_DIR` instead of passing the path. A GPU is strongly recommended.
 
-## Usage
-
-### Training
-
-```bash
-python src/Main.py
-```
-
-> **Note:** The training script expects the dataset at a Kaggle-style path. Modify the `data_dir` variable in `src/Main.py` to point to your local dataset directory.
-
-### Inference
+When training finishes, the script writes `loss_plot.png`, `acc_plot.png`, `confusion_matrix.png` and a TorchScript model `09_DeepLearningProject_TrainedModel.pt` to the current folder. The trained weights are not committed. To load them:
 
 ```python
 import torch
 
-# Load the TorchScript model
-model = torch.jit.load("model/TrainedModel.pt")
-model.eval()
-
-# Run inference on a spectrogram image
-input_tensor = torch.randn(1, 3, 224, 224)
-output = model(input_tensor)
-predicted_class = torch.argmax(output, dim=1)
+model = torch.jit.load("09_DeepLearningProject_TrainedModel.pt").eval()
+x = torch.randn(1, 3, 224, 224)  # normalized with mean = std = 0.5
+pred = model(x).argmax(dim=1)
 ```
 
----
+## Files
 
-## Technical Details
-
-| Component | Choice |
-|:---|:---|
-| **Architecture** | BasicCNN with MBConv + Coordinate Attention |
-| **Pooling** | Hybrid (Global Average + Max Pooling concatenation) |
-| **Regularization** | MixUp (alpha=0.2), Label Smoothing (0.1), Dropout (0.3) |
-| **Optimizer** | AdamW (lr=2e-3, weight_decay=1e-2) |
-| **Scheduler** | Cosine Annealing (T_max=80, eta_min=1e-6) |
-| **Weight Averaging** | EMA (decay=0.999) |
-
----
-
-## Performance Results
-
-| Model | Parameters | Accuracy | F1-Score |
-|:---|:---|:---|:---|
-| Baseline | 88,524 | 88.30% | 89.48% |
-| **BasicCNN (Ours)** | **89,196** | **91.83%** | **90.35%** |
-
----
-
-## Authors
-
-**Ho Chi Minh City University of Technology and Education (HCMUTE)**
-
-- Giang Vinh Huy
-
----
+```
+src/Main.py         training, evaluation and export
+docs/Report.pdf     project report
+requirements.txt
+CITATION.cff
+```
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
+MIT
