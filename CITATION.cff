@@ -7,10 +7,9 @@ authors:
     family-names: "Giang"
     affiliation: "Ho Chi Minh City University of Technology and Education (HCMUTE)"
 abstract: >
-  A high-performance deep learning system for automatic identification of
-  Radio Frequency (RF) signals from spectrograms. Achieves 91.83% validation
-  accuracy with only 89,196 parameters, optimized for Edge AI and TinyML
-  applications.
+  A small CNN (MBConv blocks with Coordinate Attention) that classifies
+  spectrograms of 12 communication and radar signal types. It reaches 91.83%
+  validation accuracy with 89,196 parameters.
 keywords:
   - deep learning
   - radar signal classification

@@ -4,7 +4,9 @@ import torch.optim as optim
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader, random_split
 from torchvision import datasets, transforms
+import os
 import pathlib
+import sys
 import numpy as np
 import copy
 import random
@@ -47,7 +49,10 @@ transform = transforms.Compose([
     transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))
 ])
 
-data_dir = pathlib.Path("/kaggle/input/datasets/huynhthethien/radarcommunsignaldata2026train")
+# Dataset root (ImageFolder layout: one sub-folder per class).
+# Usage: python src/Main.py /path/to/dataset   (or set RADAR_DATA_DIR)
+DEFAULT_DATA_DIR = "/kaggle/input/datasets/huynhthethien/radarcommunsignaldata2026train"
+data_dir = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("RADAR_DATA_DIR", DEFAULT_DATA_DIR))
 dataset = datasets.ImageFolder(root=str(data_dir), transform=transform)
 
 num_classes = len(dataset.classes)
