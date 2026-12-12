@@ -1,0 +1,438 @@
+\documentclass{article}
+
+\usepackage{arxiv}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{natbib}
+\usepackage{doi}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{tcolorbox}
+\usepackage{float}
+
+\definecolor{commblue}{HTML}{2B6CB0}
+\definecolor{radarorange}{HTML}{C05621}
+\newcommand{\eg}{e.g.\@}
+\newcommand{\Cin}{C_{\mathrm{in}}}
+\newcommand{\Cout}{C_{\mathrm{out}}}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\title{RF-SpectroNet: A Sub-100k-Parameter CNN with Coordinate Attention for Joint Radar and Communication Signal Classification from Spectrograms}
+
+\author{
+  Vinh Huy Giang\thanks{Corresponding author. Code: \url{https://github.com/vinhhuy15/Radar-Signal-Classification-DL}} \quad
+  Dinh Phuoc Pham \quad
+  Quang Nhon Nguyen \\
+  Nhat Hoa Doan \quad
+  Lam Minh Nhat Nguyen \\[4pt]
+Faculty of Electrical and Electronics Engineering\\
+  Ho Chi Minh City University of Technology and Engineering (HCMUTE)\\
+  Ho Chi Minh City, Vietnam\\
+  \texttt{huy.giang.vinh@gmail.com}
+}
+
+\date{}
+\renewcommand{\headeright}{Technical Report}
+\renewcommand{\undertitle}{Technical Report}
+\renewcommand{\shorttitle}{RF-SpectroNet: sub-100k-parameter radar/communication classifier}
+
+\hypersetup{
+pdftitle={RF-SpectroNet: A Sub-100k-Parameter CNN with Coordinate Attention for Joint Radar and Communication Signal Classification},
+pdfsubject={eess.SP, cs.LG, cs.CV},
+pdfauthor={Vinh Huy Giang et al.},
+pdfkeywords={automatic modulation classification, radar waveform recognition, lightweight CNN, coordinate attention, spectrogram, TinyML},
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a compact convolutional neural network that classifies time--frequency spectrograms of radio-frequency (RF) signals into twelve classes: eight communication modulations (16-QAM, B-FM, BPSK, CPFSK, DSB-AM, GFSK, PAM4, QPSK) and four radar waveforms (Barker, LFM, rectangular pulse, stepped FM). The design constraint was a hard budget of 100{,}000 trainable parameters. The network stacks a strided stem and five inverted-residual (MBConv) blocks, each with a Coordinate Attention module that factorises attention along the two spectrogram axes, followed by concatenated average/max pooling. It has 86{,}196 parameters and needs 28.3\,M multiply--accumulates per $224\times224$ input. Training combines MixUp, label smoothing, AdamW with cosine annealing and an exponential moving average (EMA) of the weights. On a held-out 20\% validation split of the 76{,}800-image dataset the best EMA checkpoint reached 90.25\% accuracy, against 88.30\% for a plain-convolution baseline of similar size (88{,}524 parameters). Evaluated over all 76{,}800 images, of which 80\% were seen in training, it reaches 91.83\% accuracy and 91.80\% macro-F1. Radar waveforms are almost never confused with communication signals (3 of 6{,}277 errors); the remaining errors concentrate among the digital modulations QPSK, 16-QAM, BPSK and PAM4, and in a bias towards predicting DSB-AM. We document the evaluation protocol and its limitations explicitly and release the code, the draw.io diagram sources and a Colab notebook for reproduction.
+\end{abstract}
+
+\keywords{automatic modulation classification \and radar waveform recognition \and lightweight CNN \and coordinate attention \and spectrogram \and TinyML}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Spectrum monitoring, cognitive radio and electronic support systems all need to tell, automatically, \emph{what kind} of emitter occupies a band. Classical automatic modulation classification (AMC) relied on hand-crafted statistics such as higher-order cumulants and cyclostationary features~\citep{swami2000hierarchical,dobre2007survey}, which work well under the assumed channel model but degrade under fading and low signal-to-noise ratio (SNR). Since \citet{oshea2016convolutional} showed that a convolutional neural network (CNN) can learn modulation features directly from raw samples, deep models have become the standard approach for both communication AMC~\citep{oshea2018overtheair,meng2018amc,huynhthe2021survey} and radar waveform recognition~\citep{zhang2017cognitive,kong2018lpi}.
+
+Most of these models are sized for a GPU. A receiver at the network edge (a handheld spectrum analyser, an IoT gateway, a microcontroller next to an ADC) has kilobytes to a few megabytes of memory and a strict power budget~\citep{warden2019tinyml,lin2020mcunet}. This report documents a course project at HCMUTE whose brief made that constraint explicit: classify $224\times224$ spectrogram images of twelve radar and communication signal types with a network of \textbf{at most 100{,}000 trainable parameters}, and reach more than 90\% accuracy.
+
+Our solution, which we call RF-SpectroNet in this report (the class is named \texttt{BasicCNN} in the code), combines three ideas from efficient computer vision and adapts them to spectrograms:
+\begin{itemize}
+  \item \textbf{Inverted-residual blocks with depthwise convolution}~\citep{howard2017mobilenets,sandler2018mobilenetv2} keep parameters and compute low.
+  \item \textbf{Coordinate Attention}~\citep{hou2021coordinate} pools separately along the two image axes, so the attention map keeps \emph{where} in time and frequency the energy lies, which plain squeeze-and-excitation~\citep{hu2018senet} discards.
+  \item \textbf{Concatenated average and max pooling} preserves both the overall energy distribution and short, peaky events in the final feature map.
+\end{itemize}
+Training uses MixUp~\citep{zhang2018mixup}, label smoothing~\citep{szegedy2016rethinking}, AdamW~\citep{loshchilov2019adamw} with cosine annealing~\citep{loshchilov2017sgdr} and a weight EMA~\citep{polyak1992averaging,tarvainen2017meanteacher}.
+
+\paragraph{Contributions of this report.} (i) A complete, reproducible description of the pipeline and network, with layer-wise parameter and compute counts recomputed from the released code (\cref{sec:method,sec:complexity}). (ii) Block diagrams of the system, the network and its building blocks, drawn in draw.io and released as editable sources (\cref{fig:pipeline,fig:arch,fig:blocks}). (iii) A per-class error analysis (\cref{sec:results}). (iv) An explicit account of what the reported numbers do and do not measure, with concrete fixes (\cref{sec:limitations}).
+
+\begin{tcolorbox}[colback=gray!5,colframe=gray!50,boxrule=0.4pt,left=4pt,right=4pt,top=3pt,bottom=3pt]
+\small\textbf{Note on the reported numbers.} Two evaluation settings appear in this report and must not be confused. \emph{Held-out validation} uses the 15{,}360 images never used for gradient updates; this is the fair comparison with the baseline. \emph{All-images evaluation} uses all 76{,}800 images, 61{,}440 of which were training images, and therefore overestimates generalisation. Earlier versions of the project README quoted the all-images accuracy (91.83\%) as ``validation accuracy'' and a parameter count of 89{,}196; the code in the repository yields 86{,}196 parameters (\cref{tab:arch}).
+\end{tcolorbox}
+
+% =====================================================================
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Deep learning for signal classification.} \citet{oshea2016convolutional} trained a small CNN on raw I/Q samples and outperformed feature-based classifiers at low SNR; \citet{oshea2018overtheair} scaled the idea to 24 modulations with residual networks and over-the-air data. \citet{meng2018amc} proposed a CNN-based AMC robust to channel impairments, and \citet{huynhthe2020mcnet} designed MCNet, an efficient multi-branch CNN for AMC; \citet{huynhthe2021survey} survey the architectures used since. On the radar side, CNNs applied to time--frequency images recognise radar waveforms, including low-probability-of-intercept codes~\citep{zhang2017cognitive,kong2018lpi}. Our task mixes both families in one label space, in the spirit of the radar/communications waveform example of \citet{mathworks_radarcomm}, whose radar classes (rectangular, LFM, Barker) coincide with three of ours.
+
+\paragraph{Efficient CNNs.} Depthwise separable convolution factorises a $K\times K$ convolution into a per-channel spatial filter and a $1\times1$ channel mixer~\citep{howard2017mobilenets}. MobileNetV2's inverted residual block expands channels before the depthwise filter and projects back through a linear bottleneck~\citep{sandler2018mobilenetv2}; EfficientNet scales such blocks~\citep{tan2019efficientnet}. Global average pooling~\citep{lin2014nin} removes the large fully connected layers of early CNNs. For microcontroller deployment, joint architecture and inference-engine design~\citep{lin2020mcunet} and integer quantisation~\citep{jacob2018quantization} are the usual next steps.
+
+\paragraph{Attention in lightweight networks.} Squeeze-and-excitation (SE) reweights channels from a globally pooled descriptor~\citep{hu2018senet}. Coordinate Attention (CA) replaces the 2-D global pool by two 1-D pools, producing direction-aware attention maps at a cost comparable to SE~\citep{hou2021coordinate}. On a spectrogram the two axes are time and frequency, which have distinct physical meanings, so a factorised attention is a natural fit.
+
+\paragraph{Regularisation.} MixUp trains on convex combinations of input pairs and their labels~\citep{zhang2018mixup}; label smoothing replaces one-hot targets by a softened distribution~\citep{szegedy2016rethinking,muller2019labelsmoothing}; averaging the iterates of stochastic optimisation~\citep{polyak1992averaging}, in its exponential-moving-average form~\citep{tarvainen2017meanteacher}, gives a smoother model for evaluation.
+
+% =====================================================================
+\section{Data and task}
+\label{sec:data}
+
+The dataset was provided by the course instructor on Kaggle. It contains \textbf{76{,}800 spectrogram images}, 6{,}400 per class (the class balance is visible in the row sums of the confusion matrix, \cref{fig:confusion}), stored in the standard \texttt{ImageFolder} layout with one folder per class. Images are $224\times224$; the loader reads them as 3-channel RGB tensors. \Cref{fig:samples}a shows one example per class. The signals were synthesised with additive white Gaussian noise and fading according to the course material; per-image SNR labels are not provided, so performance cannot be broken down by SNR.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_samples.png}
+  \caption{\textbf{(a)} One spectrogram per class (communication classes in \textcolor{commblue}{blue}, radar classes in \textcolor{radarorange}{orange}); grey levels are rendered with a perceptual colour map. \textbf{(b)} MixUp as used during training: an LFM image $x_i$ and a QPSK image $x_j$ are blended with $\lambda=0.7$ (an illustrative value; in training $\lambda\sim\mathrm{Beta}(0.2,0.2)$), and the target becomes $0.7\,\text{LFM}+0.3\,\text{QPSK}$.}
+  \label{fig:samples}
+\end{figure}
+
+The twelve classes are:
+\begin{itemize}
+  \item \textcolor{commblue}{\textbf{Communication (8)}}: 16-QAM, broadcast FM (B-FM), BPSK, CPFSK, double-sideband AM (DSB-AM), GFSK, PAM4, QPSK.
+  \item \textcolor{radarorange}{\textbf{Radar (4)}}: Barker-coded pulse, linear FM (LFM) chirp, rectangular (unmodulated) pulse, stepped FM (Step-FM).
+\end{itemize}
+
+\paragraph{Splits.} The images are split once with \texttt{torch.utils.data.random\_split} into 80\% training (61{,}440 images) and 20\% validation (15{,}360 images) using a generator seeded with 42. A separate test set is held by the instructor and was not available to us; all numbers in this report come from the training data.
+
+% =====================================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{System overview}
+
+\Cref{fig:pipeline} summarises the pipeline implemented in \texttt{src/Main.py}. Training images are augmented, mixed in pairs, and passed through the network; the mixed, label-smoothed cross-entropy is minimised with AdamW, and after every optimiser step an EMA copy of the weights is updated. At the end of each epoch the EMA copy is evaluated on the validation split and the best-scoring EMA weights are kept. After 80 epochs these weights are exported with TorchScript tracing.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_pipeline.pdf}
+  \caption{Training, model selection and export pipeline. The upper box is executed once per mini-batch; the EMA model is evaluated once per epoch and the best weights by validation accuracy are exported as a TorchScript file.}
+  \label{fig:pipeline}
+\end{figure}
+
+\paragraph{Pre-processing and augmentation.} Each image is randomly flipped horizontally, its brightness and contrast are jittered by up to $\pm20\%$, and pixel values are normalised to $[-1,1]$ with mean and standard deviation $0.5$ per channel. The brightness/contrast jitter mimics changes in received power.
+
+\subsection{Network architecture}
+
+\Cref{fig:arch} and \cref{tab:arch} give the full network. A stride-2 $3\times3$ convolution (the stem) maps the input to 16 channels at $112\times112$. Five MBConv-CA blocks follow, with expansion ratio $t=2$; the first four halve the resolution and the last keeps it, ending at $128\times7\times7$. The head concatenates global average and global max pooling into a 256-dimensional vector, applies dropout ($p=0.3$) and a linear layer to 12 logits. All activations are SiLU~\citep{elfwing2018silu} and every convolution is followed by batch normalisation~\citep{ioffe2015batchnorm}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_architecture.pdf}
+  \caption{RF-SpectroNet. Slab heights indicate spatial resolution; below each stage are its output channels $C$, spatial size and number of trainable parameters. GAP/GMP: global average/max pooling; \textsf{C}: channel concatenation.}
+  \label{fig:arch}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Layer-wise configuration, recomputed by instantiating the model of \texttt{src/Main.py} in PyTorch. MACs count multiply--accumulates of convolutional and linear layers for one $3\times224\times224$ input; element-wise operations are excluded. CA: parameters inside the block's Coordinate Attention module.}
+  \label{tab:arch}
+  \centering
+  \small
+  \begin{tabular}{llccrrrr}
+    \toprule
+    Stage & Operator & $t$ & $s$ & Output ($C\times H\times W$) & Params & of which CA & MACs \\
+    \midrule
+    Stem   & Conv $3\times3$, BN, SiLU & -- & 2 & $16\times112\times112$ & 464     & --      & 5.42\,M \\
+    Block 1 & MBConv-CA, $16\to24$     & 2  & 2 & $24\times56\times56$   & 2{,}600  & 856     & 9.79\,M \\
+    Block 2 & MBConv-CA, $24\to40$     & 2  & 2 & $40\times28\times28$   & 5{,}048  & 1{,}272 & 5.50\,M \\
+    Block 3 & MBConv-CA, $40\to64$     & 2  & 2 & $64\times14\times14$   & 11{,}592 & 2{,}104 & 3.69\,M \\
+    Block 4 & MBConv-CA, $64\to80$     & 2  & 2 & $80\times7\times7$     & 23{,}608 & 3{,}352 & 2.19\,M \\
+    Block 5 & MBConv-CA, $80\to128$    & 2  & 1 & $128\times7\times7$    & 39{,}800 & 4{,}184 & 1.74\,M \\
+    Head   & GAP $\|$ GMP, dropout, FC $256\to12$ & -- & -- & 12 & 3{,}084 & -- & 0.003\,M \\
+    \midrule
+    \multicolumn{5}{l}{\textbf{Total}} & \textbf{86{,}196} & 11{,}768 & \textbf{28.33\,M} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{MBConv block with Coordinate Attention}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[b]{0.44\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_mbconv.pdf}
+    \caption{MBConv-CA block}
+    \label{fig:mbconv}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.52\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_coordatt.pdf}
+    \caption{Coordinate Attention~\citep{hou2021coordinate}}
+    \label{fig:coordatt}
+  \end{subfigure}
+  \caption{Building blocks. \textbf{(a)} Expansion, depthwise convolution, attention and linear projection. The identity shortcut (dashed) exists in the code but is inactive in this network, because every block changes the channel count. \textbf{(b)} Attention is computed separately along the two spatial axes of the spectrogram and applied multiplicatively.}
+  \label{fig:blocks}
+\end{figure}
+
+Each block (\cref{fig:mbconv}) maps $x\in\mathbb{R}^{\Cin\times H\times W}$ to $y\in\mathbb{R}^{\Cout\times H/s\times W/s}$ by
+\begin{equation}
+  y = \mathrm{BN}\!\left(W_{\mathrm{proj}} * \mathrm{CA}\!\left(\phi\!\left(\mathrm{BN}\!\left(W_{\mathrm{dw}} \circledast_s \phi\!\left(\mathrm{BN}(W_{\mathrm{exp}} * x)\right)\right)\right)\right)\right),
+  \qquad \phi(z) = z\,\sigma(z),
+  \label{eq:mbconv}
+\end{equation}
+where $W_{\mathrm{exp}}$ is a $1\times1$ convolution from $\Cin$ to $t\Cin$ channels, $W_{\mathrm{dw}}$ a $3\times3$ depthwise convolution with stride $s$, $W_{\mathrm{proj}}$ a $1\times1$ convolution to $\Cout$ channels, and $\phi$ the SiLU. The projection has no activation (a linear bottleneck~\citep{sandler2018mobilenetv2}). A residual connection $y\leftarrow x+y$ is added only when $s=1$ and $\Cin=\Cout$, which no block of this network satisfies.
+
+Compared with a standard $3\times3$ convolution between $M$ and $N$ channels, the depthwise-separable pair costs~\citep{howard2017mobilenets}
+\begin{equation}
+  \frac{K^2 M D_F^2 + M N D_F^2}{K^2 M N D_F^2} = \frac{1}{N} + \frac{1}{K^2},
+\end{equation}
+which for $K=3$ is roughly an eight- to nine-fold reduction.
+
+\paragraph{Coordinate Attention.} Given a feature map $x\in\mathbb{R}^{C\times H\times W}$, CA (\cref{fig:coordatt}) first averages along each axis,
+\begin{equation}
+  z^h_c(i) = \frac{1}{W}\sum_{j=1}^{W} x_c(i,j), \qquad
+  z^w_c(j) = \frac{1}{H}\sum_{i=1}^{H} x_c(i,j),
+\end{equation}
+concatenates the two descriptors and mixes them with a shared $1\times1$ convolution $F_1$ that reduces $C$ to $m=\max(8,\lfloor C/32\rfloor)$ channels,
+\begin{equation}
+  f = \phi\!\left(\mathrm{BN}\!\left(F_1\big([z^h; z^w]\big)\right)\right) \in \mathbb{R}^{m\times(H+W)}.
+\end{equation}
+After splitting $f$ back into $f^h$ and $f^w$, two $1\times1$ convolutions restore $C$ channels and a sigmoid produces the attention vectors
+\begin{equation}
+  a^h = \sigma\!\left(F_h(f^h)\right),\quad a^w = \sigma\!\left(F_w(f^w)\right),\qquad
+  y_c(i,j) = x_c(i,j)\; a^h_c(i)\; a^w_c(j).
+\end{equation}
+In this network the expanded widths are 32--160 channels, so $m=8$ in every block. The five CA modules hold 11{,}768 parameters, 13.7\% of the total (\cref{tab:arch}). On a spectrogram, $a^h$ and $a^w$ weight individual rows and columns, i.e.\ frequency bins and time frames; a global pool as in SE~\citep{hu2018senet} would discard that position information.
+
+\subsection{Concatenated pooling head}
+The final $128\times7\times7$ map is summarised by both its mean and its maximum,
+\begin{equation}
+  v = \big[\mathrm{GAP}(F)\,;\,\mathrm{GMP}(F)\big] \in \mathbb{R}^{256},
+\end{equation}
+so that a feature present in only a few cells (\eg a short pulse) is not averaged away. Dropout with $p=0.3$ precedes the linear classifier.
+
+\subsection{Training objective and optimisation}
+
+\paragraph{MixUp.} For each mini-batch, $\lambda\sim\mathrm{Beta}(\alpha,\alpha)$ with $\alpha=0.2$ and a random permutation $\pi$ of the batch are drawn, and the network is trained on
+\begin{equation}
+  \tilde{x}_i = \lambda x_i + (1-\lambda)\, x_{\pi(i)}.
+\end{equation}
+With $\alpha=0.2$ most draws of $\lambda$ lie close to 0 or 1 (\cref{fig:complexity}d), so most mixed images stay close to one of the two originals.
+
+\paragraph{Label smoothing and loss.} With $K=12$ classes and smoothing $\varepsilon=0.1$, the target for class $y$ is $q_k=(1-\varepsilon)\mathbb{1}[k=y]+\varepsilon/K$, and $\mathcal{L}_{\mathrm{LS}}(\hat{p},y)=-\sum_k q_k\log\hat{p}_k$. The MixUp loss interpolates the two targets:
+\begin{equation}
+  \mathcal{L} = \lambda\,\mathcal{L}_{\mathrm{LS}}\big(f_\theta(\tilde{x}_i), y_i\big) + (1-\lambda)\,\mathcal{L}_{\mathrm{LS}}\big(f_\theta(\tilde{x}_i), y_{\pi(i)}\big).
+\end{equation}
+
+\paragraph{Optimiser and schedule.} AdamW~\citep{loshchilov2019adamw} with learning rate $\eta_0=2\times10^{-3}$ and decoupled weight decay $10^{-2}$; the learning rate follows a cosine schedule~\citep{loshchilov2017sgdr} stepped once per epoch,
+\begin{equation}
+  \eta_e = \eta_{\min} + \tfrac{1}{2}(\eta_0-\eta_{\min})\left(1+\cos\frac{\pi e}{T}\right),\qquad T=80,\ \eta_{\min}=10^{-6}.
+\end{equation}
+
+\paragraph{Weight EMA.} After every optimiser step,
+\begin{equation}
+  \theta_{\mathrm{EMA}} \leftarrow \beta\,\theta_{\mathrm{EMA}} + (1-\beta)\,\theta,\qquad \beta=0.999,
+\end{equation}
+applied to all floating-point entries of the state dictionary (BatchNorm running statistics included). Only the EMA model is evaluated and exported.
+
+\paragraph{Export.} The selected weights are loaded into the model, which is put in evaluation mode and traced with \texttt{torch.jit.trace} on a dummy $1\times3\times224\times224$ input. The resulting TorchScript file runs without the Python class definitions.
+
+% =====================================================================
+\section{Experimental setup}
+\label{sec:setup}
+
+Training ran in a Kaggle notebook (Linux, Python 3.12, PyTorch 2.10, one NVIDIA RTX PRO 6000 GPU, as recorded in the original course report). All random number generators (Python, NumPy, PyTorch CPU and CUDA) are seeded with 42 and cuDNN is set to deterministic mode. \Cref{tab:hparams} lists the hyper-parameters.
+
+\begin{table}[t]
+  \caption{Training configuration (\texttt{src/Main.py}).}
+  \label{tab:hparams}
+  \centering
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Setting & Symbol & Value \\
+    \midrule
+    Input size & $C\times H\times W$ & $3\times224\times224$ \\
+    Batch size, epochs & $B$, $T$ & 32, 80 \\
+    Optimiser & -- & AdamW, $\eta_0=2\times10^{-3}$, weight decay $10^{-2}$ \\
+    LR schedule & -- & cosine annealing to $\eta_{\min}=10^{-6}$, stepped per epoch \\
+    Label smoothing & $\varepsilon$ & 0.1 \\
+    MixUp & $\alpha$ & 0.2 \\
+    EMA decay & $\beta$ & 0.999 (per step) \\
+    Dropout before classifier & $p$ & 0.3 \\
+    Augmentation & -- & horizontal flip; brightness, contrast $\pm0.2$; normalise $\mu=\sigma=0.5$ \\
+    Train / validation split & -- & 61{,}440 / 15{,}360, seed 42 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Baseline.} The comparison model is the course's plain-convolution baseline, a standard-convolution CNN with 88{,}524 parameters trained without MixUp, label smoothing or EMA. Its exact layer configuration is not part of the released repository, so we report only the numbers recorded in the original course report.
+
+\paragraph{Metrics.} We report accuracy, per-class precision, recall and F1, and their unweighted means (macro averages), all computed from confusion matrices. For complexity we report trainable parameters, multiply--accumulates (MACs), the size of the TorchScript file and CPU latency.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Model complexity}
+\label{sec:complexity}
+
+The network has \textbf{86{,}196} trainable parameters, 13.8\% below the budget of 100{,}000 (\cref{tab:arch}). Parameters concentrate in the deep, wide blocks: blocks 4 and 5 hold 73.6\% of them. Compute is the mirror image: the stem and block 1 operate at high resolution and account for 53.7\% of the 28.33\,M MACs (\cref{fig:complexity}a,b). In 32-bit floating point the weights occupy about 345\,kB; the traced TorchScript file is 527\,KiB. On a 2-vCPU cloud machine (PyTorch 2.15, two threads, batch size 1) the median latency of the traced model was 3.2\,ms over 50 runs; this figure is indicative only and was not measured on embedded hardware.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_complexity.png}
+  \caption{\textbf{(a)} Trainable parameters per stage (orange: the Coordinate Attention share). \textbf{(b)} Multiply--accumulates per stage for one $224\times224$ input. \textbf{(c)} Learning-rate schedule. \textbf{(d)} Density of the MixUp coefficient $\lambda\sim\mathrm{Beta}(0.2,0.2)$; it diverges at 0 and 1 and is clipped at 6.}
+  \label{fig:complexity}
+\end{figure}
+
+\subsection{Training dynamics}
+
+\Cref{fig:curves} shows the curves logged during the reported run. Validation accuracy of the EMA model passes 0.88 after four epochs and stays near 0.90 for the remainder of training; the original training log records its maximum, \textbf{90.25\%}, at epoch 32. Validation loss reaches its minimum around epochs 25--35 and then rises slightly, while training loss keeps falling, which indicates mild over-fitting in the second half of training; under the cosine schedule, most of the later epochs add little. Training accuracy stays below validation accuracy throughout because it is computed on MixUp-blended images, in training mode (dropout active), and with soft-label credit; it is not a measure of fit to clean images.
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figures/train_acc.png}
+    \caption{Accuracy}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figures/train_loss.png}
+    \caption{Loss}
+  \end{subfigure}
+  \caption{Training (MixUp images, training mode) and validation (EMA model) curves over 80 epochs, as logged by \texttt{src/Main.py} during the reported run.}
+  \label{fig:curves}
+\end{figure}
+
+\subsection{Comparison with the baseline}
+
+\Cref{tab:main} compares the two models. On the held-out validation split, the proposed network is 1.95 percentage points more accurate than the baseline while using 2{,}328 fewer parameters. The all-images figures are listed for completeness and are not comparable with the baseline column.
+
+\begin{table}[t]
+  \caption{Main results. Validation figures use the 15{,}360 held-out images; ``all images'' figures use all 76{,}800 images, 80\% of which were used for training. Macro-F1 values are recomputed from the confusion matrices.}
+  \label{tab:main}
+  \centering
+  \small
+  \begin{tabular}{lrcccc}
+    \toprule
+    & & \multicolumn{2}{c}{Held-out validation (15{,}360)} & \multicolumn{2}{c}{All images (76{,}800)} \\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-6}
+    Model & Params & Accuracy & Macro-F1 & Accuracy & Macro-F1 \\
+    \midrule
+    Baseline CNN & 88{,}524 & 88.30\% & 88.21\% & -- & -- \\
+    RF-SpectroNet (ours) & \textbf{86{,}196} & \textbf{90.25\%} & n/a$^{\dagger}$ & 91.83\% & 91.80\% \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \footnotesize $^{\dagger}$The run's validation confusion matrix was not saved, only its accuracy.
+\end{table}
+
+\subsection{Per-class analysis}
+
+\Cref{fig:confusion} shows the row-normalised confusion matrix of the selected model over all 76{,}800 images, and per-class F1 for both models. Because the two F1 series are measured on different image sets, the gap between them overstates the improvement; the pattern across classes is nevertheless consistent.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_confusion.png}
+  \caption{\textbf{(a)} Confusion matrix of RF-SpectroNet (EMA checkpoint) over all 76{,}800 images, normalised by true class; empty cells are below 0.05\%. \textbf{(b)} Per-class F1 of RF-SpectroNet over all images (filled) and of the baseline on the validation split (open). The two are measured on different images and are shown side by side only to compare the pattern across classes.}
+  \label{fig:confusion}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Radar vs.\ communication.} Only 3 of the 6{,}277 errors cross the radar/communication boundary (two rectangular pulses predicted as DSB-AM, one stepped-FM pulse as B-FM). Accuracy within the radar group is 98.6\%, within the communication group 88.4\%.
+  \item \textbf{Radar waveforms.} LFM (99.98\% recall), Barker (99.6\%) and rectangular pulses (99.3\%) are almost always correct. Stepped FM is the weakest radar class (95.5\%): 4.4\% of its images are predicted as rectangular pulses.
+  \item \textbf{Analogue and FSK-type communication signals.} B-FM, CPFSK, GFSK and DSB-AM all exceed 97\% recall.
+  \item \textbf{Digital amplitude/phase modulations.} QPSK (76.5\% recall), 16-QAM (77.1\%), BPSK (79.2\%) and PAM4 (81.2\%) account for most errors. The largest single confusions are QPSK predicted as 16-QAM (9.0\%) and 16-QAM as QPSK (8.2\%), and BPSK and PAM4 mixing with each other (6.7\% and 5.8\%). These modulations share a similar spectral envelope at a given symbol rate and differ mainly in their constellations, which a magnitude spectrogram does not show.
+  \item \textbf{DSB-AM as a sink class.} 2{,}180 images of other classes are predicted as DSB-AM, mostly from QPSK, 16-QAM, BPSK and PAM4 (7.6--8.2\% of each). DSB-AM therefore has high recall (99.6\%) but low precision (74.5\%). A plausible reason is that a noisy digital signal and a double-sideband AM signal both appear as a band of energy around the carrier.
+\end{itemize}
+
+The baseline shows the same structure (lowest F1 on 16-QAM, QPSK, PAM4 and BPSK; \cref{tab:perclass} in the appendix), which suggests that these confusions stem from the input representation more than from the architecture.
+
+% =====================================================================
+\section{Limitations and recommended fixes}
+\label{sec:limitations}
+
+\begin{enumerate}
+  \item \textbf{All-images evaluation.} The confusion matrix and the 91.83\% / 91.80\% figures include the 61{,}440 training images. Per-class metrics should be recomputed on the validation split only; the provided Colab notebook does this.
+  \item \textbf{Augmented validation images.} \texttt{random\_split} returns subsets of a single dataset object, so validation images receive the same random flip and colour jitter as training images. Validation accuracy is therefore measured on randomly perturbed images and fluctuates between epochs. A separate, deterministic validation transform (resize and normalise only) fixes this.
+  \item \textbf{Model selection on the validation split.} The exported checkpoint is the epoch with the highest validation accuracy, so 90.25\% is a slightly optimistic estimate. An independent test split (or the instructor's hidden test set) is needed for an unbiased figure.
+  \item \textbf{Single run.} All numbers come from one seed. Differences of about two points between models should be confirmed over several seeds.
+  \item \textbf{No ablation.} The individual contributions of Coordinate Attention, concatenated pooling, MixUp, label smoothing and EMA have not been isolated; the comparison with the baseline changes architecture and training recipe at the same time.
+  \item \textbf{No SNR information.} Without per-image SNR, robustness to noise, the usual axis of comparison in AMC~\citep{oshea2018overtheair}, cannot be assessed.
+  \item \textbf{Deployment not measured.} The latency in \cref{sec:complexity} comes from a cloud CPU. Integer quantisation~\citep{jacob2018quantization} and measurement on a microcontroller or edge board are future work.
+\end{enumerate}
+
+% =====================================================================
+\section{Conclusion}
+
+A 86{,}196-parameter CNN built from MBConv blocks with Coordinate Attention and a concatenated pooling head classifies twelve radar and communication signal types from spectrograms with 90.25\% held-out validation accuracy, about two points above a plain-convolution baseline of similar size. Radar waveforms and analogue or FSK-type communication signals are recognised almost perfectly; the remaining errors lie among digital amplitude/phase modulations whose spectrograms are nearly identical. Natural next steps are complementary inputs that expose constellation structure (raw I/Q samples, or cyclic features) to separate QPSK, 16-QAM, BPSK and PAM4; a clean evaluation protocol with a fixed test split and several seeds; ablations of each component; and INT8 deployment on embedded hardware.
+
+\section*{Acknowledgments}
+This work was carried out as the final project of the Machine Learning and Artificial Intelligence course at HCMUTE. We thank our instructor, Dr.\ Huynh The Thien, for the dataset, the task definition and his guidance.
+
+\section*{Code and data availability}
+Code, the draw.io sources of all diagrams and a Colab notebook: \url{https://github.com/vinhhuy15/Radar-Signal-Classification-DL}. The dataset belongs to the course and is not redistributed.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+% =====================================================================
+\appendix
+\section{Per-class metrics}
+\label{app:perclass}
+
+\begin{table}[H]
+  \caption{Per-class precision (P), recall (R) and F1, computed from the confusion matrices recorded in the original course report. Baseline: validation split (15{,}360 images). RF-SpectroNet: all 76{,}800 images (includes training images; see \cref{sec:limitations}).}
+  \label{tab:perclass}
+  \centering
+  \small
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Baseline (validation)} & \multicolumn{3}{c}{RF-SpectroNet (all images)} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Class & P & R & F1 & P & R & F1 \\
+    \midrule
+    16-QAM  & 0.729 & 0.666 & 0.696 & 0.829 & 0.771 & 0.799 \\
+    B-FM    & 0.982 & 0.964 & 0.973 & 0.998 & 0.980 & 0.989 \\
+    BPSK    & 0.816 & 0.726 & 0.769 & 0.863 & 0.792 & 0.826 \\
+    CPFSK   & 0.960 & 0.954 & 0.957 & 0.986 & 0.973 & 0.979 \\
+    DSB-AM  & 0.802 & 0.930 & 0.861 & 0.745 & 0.996 & 0.853 \\
+    GFSK    & 0.986 & 0.986 & 0.986 & 0.997 & 0.986 & 0.991 \\
+    PAM4    & 0.709 & 0.756 & 0.732 & 0.851 & 0.813 & 0.831 \\
+    QPSK    & 0.712 & 0.706 & 0.709 & 0.847 & 0.765 & 0.804 \\
+    \midrule
+    Barker  & 0.994 & 0.983 & 0.988 & 0.998 & 0.996 & 0.997 \\
+    LFM     & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+    Rect    & 0.941 & 0.972 & 0.957 & 0.955 & 0.993 & 0.974 \\
+    Step-FM & 0.971 & 0.946 & 0.958 & 0.993 & 0.955 & 0.973 \\
+    \midrule
+    Macro avg. & 0.883 & 0.882 & 0.882 & 0.922 & 0.918 & 0.918 \\
+    Accuracy & \multicolumn{3}{c}{0.883} & \multicolumn{3}{c}{0.918} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Reproduction}
+\label{app:repro}
+\begin{verbatim}
+git clone https://github.com/vinhhuy15/Radar-Signal-Classification-DL
+cd Radar-Signal-Classification-DL
+pip install -r requirements.txt
+python src/Main.py /path/to/dataset     # or set RADAR_DATA_DIR
+\end{verbatim}
+The notebook \texttt{notebooks/RF\_SpectroNet\_Colab.ipynb} downloads the data from Kaggle (with the user's own API token), trains the model on a Colab GPU, evaluates it on the validation split only with a deterministic transform, and launches a Gradio demo.
+
+\end{document}
