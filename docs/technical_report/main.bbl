@@ -1,0 +1,218 @@
+\begin{thebibliography}{28}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Swami and Sadler(2000)]{swami2000hierarchical}
+Ananthram Swami and Brian~M. Sadler.
+\newblock Hierarchical digital modulation classification using cumulants.
+\newblock \emph{IEEE Transactions on Communications}, 48\penalty0 (3):\penalty0
+  416--429, 2000.
+\newblock \doi{10.1109/26.837045}.
+
+\bibitem[Dobre et~al.(2007)Dobre, Abdi, Bar-Ness, and Su]{dobre2007survey}
+Octavia~A. Dobre, Ali Abdi, Yeheskel Bar-Ness, and Wei Su.
+\newblock Survey of automatic modulation classification techniques: classical
+  approaches and new trends.
+\newblock \emph{IET Communications}, 1\penalty0 (2):\penalty0 137--156, 2007.
+\newblock \doi{10.1049/iet-com:20050176}.
+
+\bibitem[O'Shea et~al.(2016)O'Shea, Corgan, and Clancy]{oshea2016convolutional}
+Timothy~J. O'Shea, Johnathan Corgan, and T.~Charles Clancy.
+\newblock Convolutional radio modulation recognition networks.
+\newblock In \emph{Engineering Applications of Neural Networks (EANN 2016)},
+  volume 629 of \emph{Communications in Computer and Information Science},
+  pages 213--226. Springer, 2016.
+\newblock \doi{10.1007/978-3-319-44188-7_16}.
+
+\bibitem[O'Shea et~al.(2018)O'Shea, Roy, and Clancy]{oshea2018overtheair}
+Timothy~James O'Shea, Tamoghna Roy, and T.~Charles Clancy.
+\newblock Over-the-air deep learning based radio signal classification.
+\newblock \emph{IEEE Journal of Selected Topics in Signal Processing},
+  12\penalty0 (1):\penalty0 168--179, 2018.
+\newblock \doi{10.1109/JSTSP.2018.2797022}.
+
+\bibitem[Meng et~al.(2018)Meng, Chen, Wu, and Wang]{meng2018amc}
+Fan Meng, Peng Chen, Lenan Wu, and Xianbin Wang.
+\newblock Automatic modulation classification: A deep learning enabled
+  approach.
+\newblock \emph{IEEE Transactions on Vehicular Technology}, 67\penalty0
+  (11):\penalty0 10760--10772, 2018.
+\newblock \doi{10.1109/TVT.2018.2868698}.
+
+\bibitem[Huynh-The et~al.(2021)Huynh-The, Pham, Nguyen, Nguyen, Ruby, Zeng, and
+  Kim]{huynhthe2021survey}
+Thien Huynh-The, Quoc-Viet Pham, Toan-Van Nguyen, Thanh~Thi Nguyen, Rukhsana
+  Ruby, Ming Zeng, and Dong-Seong Kim.
+\newblock Automatic modulation classification: A deep architecture survey.
+\newblock \emph{IEEE Access}, 9:\penalty0 142950--142971, 2021.
+\newblock \doi{10.1109/ACCESS.2021.3120419}.
+
+\bibitem[Zhang et~al.(2017)Zhang, Diao, and Guo]{zhang2017cognitive}
+Ming Zhang, Ming Diao, and Limin Guo.
+\newblock Convolutional neural networks for automatic cognitive radio waveform
+  recognition.
+\newblock \emph{IEEE Access}, 5:\penalty0 11074--11082, 2017.
+\newblock \doi{10.1109/ACCESS.2017.2716191}.
+
+\bibitem[Kong et~al.(2018)Kong, Kim, Hoang, and Kim]{kong2018lpi}
+Seung-Hyun Kong, Minjun Kim, Linh~Manh Hoang, and Eunhee Kim.
+\newblock Automatic {LPI} radar waveform recognition using {CNN}.
+\newblock \emph{IEEE Access}, 6:\penalty0 4207--4219, 2018.
+\newblock \doi{10.1109/ACCESS.2017.2788942}.
+
+\bibitem[Warden and Situnayake(2019)]{warden2019tinyml}
+Pete Warden and Daniel Situnayake.
+\newblock \emph{{TinyML}: Machine Learning with {TensorFlow Lite} on {Arduino}
+  and Ultra-Low-Power Microcontrollers}.
+\newblock O'Reilly Media, 2019.
+
+\bibitem[Lin et~al.(2020)Lin, Chen, Lin, Cohn, Gan, and Han]{lin2020mcunet}
+Ji~Lin, Wei-Ming Chen, Yujun Lin, John Cohn, Chuang Gan, and Song Han.
+\newblock {MCUNet}: Tiny deep learning on {IoT} devices.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~33, 2020.
+
+\bibitem[Howard et~al.(2017)Howard, Zhu, Chen, Kalenichenko, Wang, Weyand,
+  Andreetto, and Adam]{howard2017mobilenets}
+Andrew~G. Howard, Menglong Zhu, Bo~Chen, Dmitry Kalenichenko, Weijun Wang,
+  Tobias Weyand, Marco Andreetto, and Hartwig Adam.
+\newblock {MobileNets}: Efficient convolutional neural networks for mobile
+  vision applications.
+\newblock \emph{arXiv preprint arXiv:1704.04861}, 2017.
+
+\bibitem[Sandler et~al.(2018)Sandler, Howard, Zhu, Zhmoginov, and
+  Chen]{sandler2018mobilenetv2}
+Mark Sandler, Andrew Howard, Menglong Zhu, Andrey Zhmoginov, and Liang-Chieh
+  Chen.
+\newblock {MobileNetV2}: Inverted residuals and linear bottlenecks.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 4510--4520, 2018.
+\newblock \doi{10.1109/CVPR.2018.00474}.
+
+\bibitem[Hou et~al.(2021)Hou, Zhou, and Feng]{hou2021coordinate}
+Qibin Hou, Daquan Zhou, and Jiashi Feng.
+\newblock Coordinate attention for efficient mobile network design.
+\newblock In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition (CVPR)}, pages 13713--13722, 2021.
+\newblock \doi{10.1109/CVPR46437.2021.01350}.
+
+\bibitem[Hu et~al.(2018)Hu, Shen, and Sun]{hu2018senet}
+Jie Hu, Li~Shen, and Gang Sun.
+\newblock Squeeze-and-excitation networks.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 7132--7141, 2018.
+\newblock \doi{10.1109/CVPR.2018.00745}.
+
+\bibitem[Zhang et~al.(2018)Zhang, Cisse, Dauphin, and
+  Lopez-Paz]{zhang2018mixup}
+Hongyi Zhang, Moustapha Cisse, Yann~N. Dauphin, and David Lopez-Paz.
+\newblock mixup: Beyond empirical risk minimization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2018.
+\newblock arXiv:1710.09412.
+
+\bibitem[Szegedy et~al.(2016)Szegedy, Vanhoucke, Ioffe, Shlens, and
+  Wojna]{szegedy2016rethinking}
+Christian Szegedy, Vincent Vanhoucke, Sergey Ioffe, Jon Shlens, and Zbigniew
+  Wojna.
+\newblock Rethinking the inception architecture for computer vision.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 2818--2826, 2016.
+\newblock \doi{10.1109/CVPR.2016.308}.
+
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw}
+Ilya Loshchilov and Frank Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+\newblock arXiv:1711.05101.
+
+\bibitem[Loshchilov and Hutter(2017)]{loshchilov2017sgdr}
+Ilya Loshchilov and Frank Hutter.
+\newblock {SGDR}: Stochastic gradient descent with warm restarts.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2017.
+\newblock arXiv:1608.03983.
+
+\bibitem[Polyak and Juditsky(1992)]{polyak1992averaging}
+Boris~T. Polyak and Anatoli~B. Juditsky.
+\newblock Acceleration of stochastic approximation by averaging.
+\newblock \emph{SIAM Journal on Control and Optimization}, 30\penalty0
+  (4):\penalty0 838--855, 1992.
+\newblock \doi{10.1137/0330046}.
+
+\bibitem[Tarvainen and Valpola(2017)]{tarvainen2017meanteacher}
+Antti Tarvainen and Harri Valpola.
+\newblock Mean teachers are better role models: Weight-averaged consistency
+  targets improve semi-supervised deep learning results.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~30, 2017.
+
+\bibitem[Huynh-The et~al.(2020)Huynh-The, Hua, Pham, and
+  Kim]{huynhthe2020mcnet}
+Thien Huynh-The, Cam-Hao Hua, Quoc-Viet Pham, and Dong-Seong Kim.
+\newblock {MCNet}: An efficient {CNN} architecture for robust automatic
+  modulation classification.
+\newblock \emph{IEEE Communications Letters}, 24\penalty0 (4):\penalty0
+  811--815, 2020.
+\newblock \doi{10.1109/LCOMM.2020.2968030}.
+
+\bibitem[{The MathWorks, Inc.}(2026)]{mathworks_radarcomm}
+{The MathWorks, Inc.}
+\newblock Radar and communications waveform classification using deep learning.
+\newblock Radar Toolbox documentation example, 2026.
+\newblock URL
+  \url{https://www.mathworks.com/help/radar/ug/radar-and-communications-waveform-classification-using-deep-learning.html}.
+\newblock Accessed 10 December 2026.
+
+\bibitem[Tan and Le(2019)]{tan2019efficientnet}
+Mingxing Tan and Quoc~V. Le.
+\newblock {EfficientNet}: Rethinking model scaling for convolutional neural
+  networks.
+\newblock In \emph{Proceedings of the 36th International Conference on Machine
+  Learning (ICML)}, volume~97 of \emph{Proceedings of Machine Learning
+  Research}, pages 6105--6114, 2019.
+
+\bibitem[Lin et~al.(2014)Lin, Chen, and Yan]{lin2014nin}
+Min Lin, Qiang Chen, and Shuicheng Yan.
+\newblock Network in network.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2014.
+\newblock arXiv:1312.4400.
+
+\bibitem[Jacob et~al.(2018)Jacob, Kligys, Chen, Zhu, Tang, Howard, Adam, and
+  Kalenichenko]{jacob2018quantization}
+Benoit Jacob, Skirmantas Kligys, Bo~Chen, Menglong Zhu, Matthew Tang, Andrew
+  Howard, Hartwig Adam, and Dmitry Kalenichenko.
+\newblock Quantization and training of neural networks for efficient
+  integer-arithmetic-only inference.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 2704--2713, 2018.
+\newblock \doi{10.1109/CVPR.2018.00286}.
+
+\bibitem[M{\"u}ller et~al.(2019)M{\"u}ller, Kornblith, and
+  Hinton]{muller2019labelsmoothing}
+Rafael M{\"u}ller, Simon Kornblith, and Geoffrey~E. Hinton.
+\newblock When does label smoothing help?
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~32, 2019.
+
+\bibitem[Elfwing et~al.(2018)Elfwing, Uchibe, and Doya]{elfwing2018silu}
+Stefan Elfwing, Eiji Uchibe, and Kenji Doya.
+\newblock Sigmoid-weighted linear units for neural network function
+  approximation in reinforcement learning.
+\newblock \emph{Neural Networks}, 107:\penalty0 3--11, 2018.
+\newblock \doi{10.1016/j.neunet.2017.12.012}.
+
+\bibitem[Ioffe and Szegedy(2015)]{ioffe2015batchnorm}
+Sergey Ioffe and Christian Szegedy.
+\newblock Batch normalization: Accelerating deep network training by reducing
+  internal covariate shift.
+\newblock In \emph{Proceedings of the 32nd International Conference on Machine
+  Learning (ICML)}, volume~37 of \emph{Proceedings of Machine Learning
+  Research}, pages 448--456, 2015.
+
+\end{thebibliography}
