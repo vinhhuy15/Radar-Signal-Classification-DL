@@ -106,3 +106,8 @@ datasets/
 *.zip
 *.tar.gz
 *.rar
+
+# Keep documentation figures and demo examples
+!docs/figures/*.png
+!docs/technical_report/figures/*.png
+!assets/examples/*.png
